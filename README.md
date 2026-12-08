@@ -1,2 +1,2 @@
 # Tugas-SPS
-Mengola 8 datasheet yang akan dimonitoring
+Dashboard pengelolaan dan monitoring 8 datasheet dengan katalog komponen, dokumentasi spesifikasi teknis, dan fitur pendukung.
