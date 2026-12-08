@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GasNose Data Hub - Manajemen Dataset Sensor Gas</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">GN</div>
+      <div class="brand-text">
+        <strong>GasNose</strong>
+        <span>Data Hub</span>
+        <em class="brand-by">by Muhammad Faris Arrasyid</em>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-view="overview">
+        <span class="ico">▦</span><span>Dashboard</span>
+      </button>
+      <button class="nav-item" data-view="datasets">
+        <span class="ico">▤</span><span>Katalog Dataset</span>
+      </button>
+      <button class="nav-item" data-view="browse">
+        <span class="ico">🗂</span><span>Penjelajah Berkas</span>
+      </button>
+      <button class="nav-item" data-view="sensors">
+        <span class="ico">◉</span><span>Sensor &amp; Kanal</span>
+      </button>
+      <button class="nav-item" data-view="classes">
+        <span class="ico">⬢</span><span>Kelas &amp; Label</span>
+      </button>
+      <button class="nav-item" data-view="explorer">
+        <span class="ico">⌁</span><span>Studio Data</span>
+      </button>
+      <button class="nav-item" data-view="analysis">
+        <span class="ico">✦</span><span>Analisis PCA/LDA</span>
+      </button>
+      <button class="nav-item" data-view="tools">
+        <span class="ico">⚙</span><span>Alat &amp; Ekspor</span>
+      </button>
+      <button class="nav-item" data-view="docs">
+        <span class="ico">📄</span><span>Dokumentasi</span>
+      </button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="storage">
+        <div class="storage-head"><span>Penyimpanan dataset</span><strong id="storageSize">-</strong></div>
+        <div class="bar"><i id="storageBar" style="width:0%"></i></div>
+        <small id="storageMeta">-</small>
+      </div>
+      <div class="status-dot"><i></i><span id="connStatus">Terhubung ke folder data</span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">Dashboard</h1>
+        <p class="sub" id="pageSub">Ringkasan seluruh dataset sensor gas</p>
+      </div>
+      <div class="topbar-actions">
+        <label class="search">
+          <span>⌕</span>
+          <input id="globalSearch" type="search" placeholder="Cari dataset, sensor, kelas, atau berkas...">
+        </label>
+        <button class="btn ghost" id="btnRescan">↻ Pindai Ulang</button>
+        <button class="btn" id="btnExportAll">⇩ Ekspor Daftar</button>
+      </div>
+    </header>
+
+    <section class="view" id="view-overview">
+      <div class="kpi-row" id="kpiRow"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div><h2>Rekaman per Kategori</h2><p class="sub">Jumlah baris data yang berhasil dibaca</p></div>
+            <select class="select" id="chartMetric">
+              <option value="records">Rekaman</option>
+              <option value="files">Berkas</option>
+              <option value="size">Ukuran</option>
+            </select>
+          </div>
+          <div class="bars" id="categoryBars"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div><h2>Status Dataset</h2><p class="sub">Kesiapan pakai tiap paket</p></div>
+          </div>
+          <div class="donut-wrap">
+            <div class="donut" id="statusDonut"></div>
+            <div class="legend" id="statusLegend"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div><h2>Ringkasan Dataset</h2><p class="sub">Klik baris untuk membuka detail</p></div>
+          <button class="btn ghost small" data-view-jump="datasets">Lihat Semua</button>
+        </div>
+        <div class="table-scroll">
+          <table class="table" id="overviewTable"></table>
+        </div>
+      </div>
+    </section>
+
+    <section class="view hidden" id="view-datasets">
+      <div class="toolbar">
+        <div class="chips" id="categoryChips"></div>
+        <div class="tool-group">
+          <select class="select" id="sortDatasets">
+            <option value="records">Urut: Rekaman</option>
+            <option value="files">Urut: Berkas</option>
+            <option value="size">Urut: Ukuran</option>
+            <option value="name">Urut: Nama</option>
+            <option value="classes">Urut: Kelas</option>
+          </select>
+          <button class="btn ghost small" id="toggleDensity">Tampilan Padat</button>
+        </div>
+      </div>
+      <div class="dataset-grid" id="datasetGrid"></div>
+    </section>
+
+    <section class="view hidden" id="view-browse">
+      <div class="split">
+        <div class="card tree-card">
+          <div class="card-head">
+            <div><h2>Struktur Berkas</h2><p class="sub" id="treeRootLabel">-</p></div>
+            <button class="btn ghost small" id="btnExpandAll">Buka Semua</button>
+          </div>
+          <div class="tree" id="fileTree"></div>
+        </div>
+        <div class="card preview-card">
+          <div class="card-head">
+            <div><h2 id="previewTitle">Pratinjau Berkas</h2><p class="sub" id="previewSub">Pilih berkas di pohon sebelah kiri</p></div>
+            <div class="tool-group">
+              <button class="btn ghost small" id="btnProfile" disabled>Profil Kolom</button>
+              <button class="btn small" id="btnDownload" disabled>Unduh</button>
+            </div>
+          </div>
+          <div class="preview-body" id="previewBody">
+            <div class="empty">Belum ada berkas dipilih.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view hidden" id="view-sensors">
+      <div class="card">
+        <div class="card-head">
+          <div><h2>Inventaris Sensor &amp; Kanal</h2><p class="sub">Sensor MOS/NIR yang terdeteksi beserta dataset pemakainya</p></div>
+        </div>
+        <div class="sensor-grid" id="sensorGrid"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Jumlah Kanal per Dataset</h2><p class="sub">Dimensi kolom fitur yang tersedia</p></div></div>
+        <div class="channel-list" id="channelList"></div>
+      </div>
+    </section>
+
+    <section class="view hidden" id="view-classes">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h2>Sebaran Kelas</h2><p class="sub" id="classChartSub">Pilih dataset untuk melihat sebaran label</p></div>
+            <select class="select" id="classDataset"></select>
+          </div>
+          <div class="class-bars" id="classBars"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Daftar Label</h2><p class="sub">Label beserta jumlah kemunculan</p></div></div>
+          <div class="class-list" id="classList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view hidden" id="view-explorer">
+      <div class="card">
+        <div class="card-head">
+          <div><h2>Studio Data</h2><p class="sub">Pilih berkas, pilih kolom, bandingkan beberapa kolom sekaligus</p></div>
+        </div>
+        <div class="studio-controls">
+          <label>Dataset<select class="select" id="studioDataset"></select></label>
+          <label>Berkas<select class="select" id="studioFile"></select></label>
+          <label>Kolom<select class="select" id="studioColumn" multiple></select></label>
+          <label>Titik<select class="select" id="studioPoints">
+            <option value="150">150</option>
+            <option value="300" selected>300</option>
+            <option value="600">600</option>
+            <option value="1200">1200</option>
+          </select></label>
+          <button class="btn" id="btnPlot">⌁ Gambar Grafik</button>
+        </div>
+        <div class="chart-holder" id="studioChart"><div class="empty">Belum ada grafik.</div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Statistik Kolom Terpilih</h2><p class="sub">Dihitung dari seluruh berkas terpilih</p></div></div>
+        <div class="table-scroll"><table class="table" id="studioStats"></table></div>
+      </div>
+    </section>
+
+    <section class="view hidden" id="view-analysis">
+      <div class="toolbar">
+        <div class="an-source" id="anSource">-</div>
+        <div class="tool-group">
+          <select class="select" id="anDataset"></select>
+        </div>
+      </div>
+      <div id="anEmpty" class="card hidden">
+        <div class="empty">
+          Hasil analisis belum dibuat.<br>
+          Jalankan <code>python analysis.py</code> di folder <code>dashboard</code>, lalu tekan Ctrl + F5.
+        </div>
+      </div>
+      <div id="anBody">
+        <div class="kpi-row" id="anKpis"></div>
+
+        <div class="card an-summary">
+          <div class="card-head">
+            <div><h2>Kesimpulan Otomatis</h2><p class="sub">Ringkasan siap kutip dari hasil perhitungan di atas</p></div>
+            <button class="btn ghost small" id="btnCopySummary">Salin Teks</button>
+          </div>
+          <div class="an-sum-body" id="anSummary"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div><h2 id="anScatterTitle">Plot Sebaran</h2><p class="sub" id="anScatterSub">Tiap titik = satu berkas pengukuran. Klik legenda untuk menyembunyikan kelas.</p></div>
+            <div class="tool-group">
+              <select class="select" id="anScatterMode">
+                <option value="pca12">PCA 2D (PC1 vs PC2)</option>
+                <option value="pca13">PCA (PC1 vs PC3)</option>
+                <option value="pca23">PCA (PC2 vs PC3)</option>
+                <option value="lda12">LDA 2D (LD1 vs LD2)</option>
+                <option value="lda13">LDA (LD1 vs LD3)</option>
+                <option value="kmeans">Klaster KMeans pada PCA 2D</option>
+              </select>
+              <button class="btn ghost small an-dl" data-dl="anScatter" data-name="scatter">⇩ PNG</button>
+            </div>
+          </div>
+          <div class="an-scatter-wrap">
+            <div class="an-chart" id="anScatter"></div>
+            <div class="an-legend" id="anLegend"></div>
+          </div>
+          <div class="an-tip hidden" id="anTip"></div>
+        </div>
+
+        <div class="grid-2 an-grid">
+          <div class="card">
+            <div class="card-head"><div><h2>Variansi Terjelaskan</h2><p class="sub" id="anVarSub">Porsi informasi yang ditangkap tiap komponen</p></div>
+              <div class="tool-group">
+                <select class="select" id="anVarMode">
+                  <option value="pca">PCA</option>
+                  <option value="lda">LDA</option>
+                </select>
+                <button class="btn ghost small an-dl" data-dl="anVariance" data-name="variansi">⇩ PNG</button>
+              </div>
+            </div>
+            <div class="an-chart" id="anVariance"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h2>Silhouette per Kelas</h2><p class="sub" id="anSilSub">Rata-rata koefisien silhouette tiap kelas</p></div>
+              <div class="tool-group">
+                <select class="select" id="anSilMode"></select>
+                <button class="btn ghost small an-dl" data-dl="anSilBars" data-name="silhouette-kelas">⇩ PNG</button>
+              </div>
+            </div>
+            <div class="an-chart" id="anSilBars"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div><h2>Plot Silhouette</h2><p class="sub">Nilai silhouette tiap sampel, dikelompokkan per kelas. Garis merah = rata-rata keseluruhan.</p></div>
+            <button class="btn ghost small an-dl" data-dl="anSilPlot" data-name="silhouette-plot">⇩ PNG</button>
+          </div>
+          <div class="an-chart" id="anSilPlot"></div>
+        </div>
+
+        <div class="grid-2 an-grid">
+          <div class="card">
+            <div class="card-head">
+              <div><h2>Confusion Matrix LDA</h2><p class="sub" id="anCmSub">Data uji 25%</p></div>
+              <button class="btn ghost small an-dl" data-dl="anConfusion" data-name="confusion-matrix">⇩ PNG</button>
+            </div>
+            <div class="an-chart" id="anConfusion"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h2>Laporan Klasifikasi LDA</h2><p class="sub">Precision, recall, dan F1 per kelas</p></div></div>
+            <div class="table-scroll"><table class="table" id="anReport"></table></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view hidden" id="view-tools">
+      <div class="tool-grid">
+        <div class="card tool-card">
+          <h2>Ekspor Daftar Berkas</h2>
+          <p class="sub">Buat CSV berisi kategori, dataset, nama berkas, format, dan ukuran.</p>
+          <label>Dataset<select class="select" id="exportDataset"></select></label>
+          <button class="btn" id="btnExportOne">⇩ Unduh CSV</button>
+        </div>
+        <div class="card tool-card">
+          <h2>Pindai Ulang Dataset</h2>
+          <p class="sub">Perbarui katalog jika ada berkas baru ditambahkan ke folder data.</p>
+          <button class="btn" id="btnRescan2">↻ Jalankan Pemindaian</button>
+          <small class="hint" id="rescanHint">Terakhir dipindai: -</small>
+        </div>
+        <div class="card tool-card">
+          <h2>Buka Folder Data</h2>
+          <p class="sub">Membuka folder di File Explorer untuk pengelolaan langsung.</p>
+          <label>Dataset<select class="select" id="revealDataset"></select></label>
+          <button class="btn ghost" id="btnReveal">🗂 Buka Folder</button>
+        </div>
+        <div class="card tool-card">
+          <h2>Pemeriksa Kualitas Data</h2>
+          <p class="sub">Cari dataset dengan nilai kosong, kolom tak konsisten, atau data tak lengkap.</p>
+          <button class="btn ghost" id="btnQuality">✓ Periksa Kualitas</button>
+          <div class="quality" id="qualityResult"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view hidden" id="view-docs">
+      <div class="card">
+        <div class="card-head"><div><h2>Dokumentasi Paket</h2><p class="sub">PDF resmi yang menyertai setiap dataset</p></div></div>
+        <div class="docs-list" id="docsList"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Catatan Teknis</h2><p class="sub">Hal penting sebelum data dipakai</p></div></div>
+        <ul class="notes" id="notesList"></ul>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-backdrop hidden" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 id="modalTitle">Detail Dataset</h2>
+        <p class="sub" id="modalSub"></p>
+      </div>
+      <button class="icon-btn" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="data/catalog.js"></script>
+<script src="data/analysis.js" onerror="window.ANALYSIS=null"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
