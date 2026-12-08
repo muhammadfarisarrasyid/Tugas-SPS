@@ -1,0 +1,567 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+% =========================================================
+% LAPORAN SPS - ANALISIS DATASET CALIBRATION CHEMICALS
+% Kompilasi disarankan menggunakan XeLaTeX atau pdfLaTeX.
+% Identitas mahasiswa
+% =========================================================
+\usepackage[a4paper,left=3cm,right=2.5cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[indonesian]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{listings}
+\usepackage{titlesec}
+
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+\setstretch{1.15}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{3em}
+\graphicspath{{figures/}}
+
+\titleformat{\chapter}[display]{\bfseries\centering}{BAB \thechapter}{0.5ex}{\large}
+\titleformat{\section}{\bfseries}{\thesection}{0.8em}{}
+\captionsetup{font=small,labelfont=bf}
+
+\begin{document}
+
+% ------------------------- SAMPUL -------------------------
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+{\Large\bfseries INSTITUT TEKNOLOGI SEPULUH NOPEMBER\par}
+{\large FAKULTAS VOKASI\par}
+{\large DEPARTEMEN TEKNIK INSTRUMENTASI\par}
+\vspace{1.7cm}
+% Ganti berkas logo jika tersedia:
+% \includegraphics[width=3cm]{logo_its.png}
+{\Large\bfseries LAPORAN SISTEM PENGOLAHAN SINYAL\par}
+\vspace{0.8cm}
+{\LARGE\bfseries ANALISIS DATASET CALIBRATION CHEMICALS\\[0.3cm]
+UNTUK EVALUASI PEMISAHAN KELAS DAN DRIFT SENSOR ELECTRONIC NOSE\par}
+\vspace{1.6cm}
+{\large Disusun untuk memenuhi tugas Mata Kuliah\\
+Sistem Pengolahan Sinyal (SPS)\par}
+\vfill
+\begin{tabular}{rl}
+Disusun oleh: & \textbf{Muhammad Faris Arrasyid}\\
+NRP: & 2042251015\\
+Kelas: & 3C\\
+Dosen Pengampu: & Ahmad Radhy, S.Si., M.Si.
+\end{tabular}
+\vfill
+{\large SURABAYA\\INSTITUT TEKNOLOGI SEPULUH NOPEMBER\\2026\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\chapter*{Abstrak}
+\addcontentsline{toc}{chapter}{Abstrak}
+Electronic nose (E-Nose) menggunakan larik sensor gas untuk menghasilkan pola respons yang dapat digunakan dalam pengenalan bahan kimia. Kinerja pengenalan tidak hanya dipengaruhi oleh algoritma klasifikasi, tetapi juga oleh kualitas sinyal, pemilihan fitur, normalisasi, dan perubahan karakteristik sensor antar-batch. Laporan ini menganalisis dataset \textit{Calibration chemicals selection for electronic noses based on Silhouette coefficient} yang disertakan pada paket tugas. Analisis difokuskan pada dua subset, yaitu \texttt{jiaozhdf} dan \texttt{jiaozhun}. Berdasarkan berkas hasil analisis pada ZIP, masing-masing subset memiliki 210 dan 209 sampel, 14 kelas bahan kimia, serta 215 fitur. Fitur diproses menggunakan metode \textit{filter trimmed-mean}, perubahan respons sensor (\textit{dR}), empat komponen \textit{exponential moving average} (EMA), dan normalisasi Z-score. Evaluasi LDA menghasilkan akurasi uji sebesar 79,25\% pada \texttt{jiaozhdf} dan 98,11\% pada \texttt{jiaozhun}. Nilai \textit{macro-F1} masing-masing adalah 0,7807 dan 0,9796. Silhouette label asli pada ruang 215 fitur mendekati nol untuk kedua subset, sedangkan pemisahan pada proyeksi LDA lebih tinggi. Hasil tersebut menunjukkan bahwa proyeksi terawasi dapat memisahkan kelas dengan lebih baik, tetapi belum membuktikan ketahanan model terhadap perpindahan batch. Analisis ini juga menekankan perlunya validasi lintas-batch, pemeriksaan saturasi, dan pengendalian kebocoran data sebelum model diterapkan pada sistem kalibrasi E-Nose.
+\\[0.4cm]
+\noindent\textbf{Kata kunci:} electronic nose, calibration chemicals, LDA, PCA, K-Means, silhouette, drift sensor.
+\clearpage
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+An electronic nose (E-Nose) uses an array of gas sensors to produce response patterns for chemical recognition. Recognition performance is affected by signal quality, feature extraction, normalization, and sensor changes across measurement batches. This report analyzes the \textit{Calibration chemicals selection for electronic noses based on Silhouette coefficient} dataset included in the submitted archive. The analysis focuses on two subsets, \texttt{jiaozhdf} and \texttt{jiaozhun}, containing 210 and 209 samples, respectively, with 14 chemical classes and 215 features each. The provided analysis applies trimmed-mean filtering, sensor-response change (\textit{dR}), four exponential moving average (EMA) components, and Z-score normalization. Linear Discriminant Analysis (LDA) obtains test accuracies of 79.25\% and 98.11\%, respectively. The corresponding macro-F1 scores are 0.7807 and 0.9796. Silhouette scores based on original class labels in the full feature space are close to zero, while LDA projections show stronger class separation. These results indicate improved supervised separation in the LDA space, but do not establish cross-batch robustness. Cross-batch validation, saturation screening, and leakage-aware preprocessing remain necessary before deployment.
+\\[0.4cm]
+\noindent\textbf{Keywords:} electronic nose, calibration chemicals, LDA, PCA, K-Means, silhouette, sensor drift.
+\clearpage
+
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+\chapter{Pendahuluan}
+
+\section{Latar Belakang}
+Electronic nose merupakan sistem pengenalan aroma atau gas yang menggunakan beberapa sensor kimia sebagai larik sensor. Setiap sensor memberikan respons terhadap senyawa yang terpapar. Gabungan respons dari banyak kanal membentuk pola yang kemudian diolah untuk membedakan jenis bahan kimia. Pada praktiknya, sinyal sensor tidak selalu ideal karena dapat mengandung derau, perubahan baseline, respons yang tidak stabil, saturasi, dan perubahan sensitivitas akibat waktu maupun kondisi lingkungan.
+
+Modul ajar Sistem Pengolahan Sinyal (SPS) menjelaskan bahwa data E-Nose perlu melalui rantai pengolahan mulai dari sinyal mentah, prapemrosesan, ekstraksi fitur, hingga pengambilan keputusan. Modul juga menempatkan drift antar-batch sebagai salah satu masalah penting pada dataset kalibrasi bahan kimia. Bahan kimia yang sama dapat menghasilkan kelompok respons berbeda ketika pengukuran dilakukan pada waktu atau batch yang berbeda.
+
+Dataset yang dianalisis dalam laporan ini merupakan dataset kalibrasi bahan kimia untuk electronic nose. Paket ZIP memuat direktori dataset, kode analisis, dan dashboard. Fokus laporan dibatasi pada dua subset kalibrasi yang telah diproses oleh skrip analisis di dalam paket, yaitu \texttt{jiaozhdf} dan \texttt{jiaozhun}. Oleh karena itu, angka hasil pada laporan ini berasal dari berkas \texttt{analysis.json} dalam ZIP, bukan hasil eksperimen ulang terhadap seluruh 899 berkas mentah.
+
+\section{Rumusan Masalah}
+\begin{enumerate}[leftmargin=1.2cm]
+\item Bagaimana karakteristik dataset kalibrasi bahan kimia yang tersedia pada paket tugas?
+\item Bagaimana tahapan pembentukan fitur dan reduksi dimensi yang digunakan?
+\item Seberapa baik LDA mengklasifikasikan 14 kelas bahan kimia pada masing-masing subset?
+\item Apa makna nilai silhouette pada ruang fitur penuh, PCA, LDA, dan hasil K-Means?
+\item Apa keterbatasan evaluasi yang perlu diperhatikan sebelum menyimpulkan keberhasilan kompensasi drift?
+\end{enumerate}
+
+\section{Tujuan}
+Tujuan laporan ini adalah menjelaskan struktur dataset kalibrasi, menguraikan alur pengolahan dan ekstraksi fitur, membandingkan hasil klasifikasi LDA pada dua subset, mengevaluasi pemisahan kelas menggunakan silhouette coefficient, serta mengidentifikasi keterbatasan dan kebutuhan validasi lanjutan.
+
+\section{Batasan Analisis}
+Analisis kuantitatif menggunakan dua objek yang tercantum dalam \texttt{analysis.json}. Masing-masing objek berisi 14 kelas, 215 fitur, koordinat PCA dan LDA, metrik klasifikasi, confusion matrix, serta nilai silhouette. Data ini tidak menyediakan rincian hasil pengujian model yang dilatih pada satu batch dan diuji secara eksklusif pada batch lain. Dengan demikian, perbandingan dua subset tidak boleh langsung disebut sebagai pengujian generalisasi lintas-batch.
+
+\chapter{Dasar Teori}
+
+\section{Electronic Nose dan Respons Sensor}
+E-Nose menggabungkan beberapa sensor gas sehingga pola respons gabungan dapat digunakan untuk mengenali senyawa. Untuk kanal sensor ke-$j$, perubahan respons dapat dituliskan secara umum sebagai
+\begin{equation}
+\Delta R_j(t)=R_j(t)-R_{j,0},
+\end{equation}
+dengan $R_j(t)$ merupakan respons sensor saat pengukuran dan $R_{j,0}$ merupakan nilai baseline. Pada pendekatan relatif, perubahan dapat dinormalisasi terhadap baseline. Definisi operasional tepat untuk setiap fitur mengikuti implementasi kode sumber yang digunakan.
+
+\section{Prapemrosesan dan Filter}
+Prapemrosesan bertujuan mengurangi gangguan yang dapat mengaburkan pola respons. Modul SPS membahas konvolusi, filter rerata bergerak, Gaussian, Savitzky--Golay, median, dan Hampel. Filter rerata bergerak secara umum dapat dinyatakan:
+\begin{equation}
+y[n]=\frac{1}{M}\sum_{k=0}^{M-1}x[n-k].
+\end{equation}
+Filter harus dipilih dengan mempertimbangkan karakter gangguan dan fitur yang ingin dipertahankan. Penghalusan berlebihan dapat mengurangi informasi transien yang berguna untuk membedakan bahan kimia.
+
+\section{Ekstraksi Fitur}
+Fitur mengubah respons deret waktu menjadi representasi numerik yang lebih ringkas. Modul menyebutkan fitur respons seperti nilai puncak, waktu puncak, nilai tunak, luas di bawah kurva, kemiringan, waktu naik, energi, dan pusat massa spektrum. Pada eksperimen yang diringkas di Bab 5 modul, digunakan lima fitur per kanal, yaitu rerata, perubahan maksimum dan minimum terhadap baseline, luas, dan kemiringan maksimum.
+
+\section{Normalisasi Z-score}
+Normalisasi Z-score mengubah fitur agar memiliki skala yang sebanding:
+\begin{equation}
+z_{ij}=\frac{x_{ij}-\mu_j}{\sigma_j},
+\end{equation}
+dengan $\mu_j$ dan $\sigma_j$ merupakan rerata dan simpangan baku fitur ke-$j$. Untuk menghindari kebocoran informasi, parameter normalisasi seharusnya dihitung hanya dari data latih pada setiap lipatan validasi. Kode analisis pada ZIP menyatakan penggunaan normalisasi Z-score dalam pipeline fitur.
+
+\section{Principal Component Analysis (PCA)}
+PCA merupakan metode reduksi dimensi tak terawasi yang mencari arah variansi terbesar pada data. Data yang telah dipusatkan diproyeksikan ke vektor eigen matriks kovarians. PCA membantu memvisualisasikan struktur, pencilan, dan kemungkinan efek batch, tetapi proyeksi dua dimensi tidak menjamin kelas terpisah dengan baik.
+
+\section{Linear Discriminant Analysis (LDA)}
+LDA merupakan metode terawasi yang mencari kombinasi linear fitur agar pemisahan antarkelas relatif besar dibandingkan sebaran di dalam kelas. Dalam laporan ini, LDA digunakan untuk klasifikasi 14 label bahan kimia. Kinerja dinilai menggunakan akurasi, macro-F1, dan validasi silang berstrata lima lipatan.
+
+\section{K-means dan Silhouette Coefficient}
+K-Means mengelompokkan sampel berdasarkan kedekatan terhadap pusat klaster. Jumlah klaster pada kode analisis ditetapkan sama dengan jumlah kelas bahan kimia. Silhouette coefficient untuk sampel $i$ didefinisikan sebagai
+\begin{equation}
+s(i)=\frac{b(i)-a(i)}{\max\{a(i),b(i)\}},
+\end{equation}
+dengan $a(i)$ adalah jarak rata-rata sampel ke anggota klasternya sendiri dan $b(i)$ adalah jarak rata-rata terkecil ke klaster lain. Nilainya berada pada rentang $[-1,1]$. Nilai mendekati 1 menunjukkan pemisahan yang baik, sekitar 0 menunjukkan tumpang tindih, dan negatif dapat menunjukkan sampel lebih dekat ke klaster lain.
+
+Penting dibedakan bahwa silhouette berbasis label bahan kimia mengukur pemisahan kelas kimia, sedangkan silhouette berbasis label batch dapat digunakan untuk mengukur keterpisahan batch. Kedua interpretasi tersebut tidak dapat dipertukarkan.
+
+\chapter{Materi Pengolahan Sinyal Berdasarkan Modul}
+
+Bab ini merangkum materi inti modul ajar yang menjadi landasan pengolahan sinyal E-Nose. Pembahasan disusun mengikuti urutan modul, yaitu model sinyal sensor, konvolusi, analisis frekuensi, filter digital, fitur, reduksi dimensi, dan pengambilan keputusan. Bagian ini merupakan ringkasan materi modul, sedangkan angka eksperimen pada bab hasil tetap merujuk pada berkas di dalam ZIP.
+
+\section{Model Sinyal E-Nose}
+Modul memodelkan keluaran sensor sebagai gabungan respons kimia, drift, derau, dan gangguan impulsif. Secara konseptual,
+\begin{equation}
+y[n]=(c*h)[n]+d[n]+v[n]+s[n],
+\end{equation}
+dengan $c[n]$ sebagai profil konsentrasi gas, $h[n]$ sebagai respons impuls sensor, $d[n]$ sebagai perubahan lambat akibat suhu, kelembapan, dan penuaan, $v[n]$ sebagai derau elektronika/kuantisasi, serta $s[n]$ sebagai spike atau artefak. Model ini menjelaskan mengapa satu jenis filter tidak selalu cukup: gangguan lambat, derau cepat, dan spike memerlukan pendekatan yang berbeda.
+
+Modul juga membahas koreksi baseline. Salah satu bentuk respons relatif adalah
+\begin{equation}
+y_{rel}[n]=\frac{y[n]-y_0}{y_0},\qquad
+ y_0=\frac{1}{N_b}\sum_{n=0}^{N_b-1}y[n],
+\end{equation}
+dengan $y_0$ dihitung dari bagian baseline. Normalisasi relatif membantu mengurangi perbedaan resistansi awal antar sensor, tetapi baseline harus dipilih dari bagian rekaman yang benar-benar merepresentasikan kondisi awal.
+
+\section{Delapan Studi Kasus dalam Modul}
+Modul menyajikan delapan studi kasus yang digunakan untuk menunjukkan ragam karakteristik sinyal E-Nose. Ringkasan di bawah ini mengikuti Tabel 1.1 pada modul; jumlah rekaman, panjang median, dan periode cuplik merupakan keterangan modul.
+\begin{longtable}{p{2.8cm}p{2.6cm}r r p{5.4cm}}
+\caption{Ringkasan dataset studi kasus menurut modul ajar}\label{tab:module-datasets}\\
+\toprule Dataset & Sensor & Rekaman & Panjang median & Label atau tugas\\\midrule
+\endfirsthead
+\toprule Dataset & Sensor & Rekaman & Panjang median & Label atau tugas\\\midrule
+\endhead
+Beef cuts & 11 MOS (seri MQ) & 12 & 2220 & 12 potongan daging; kualitas 1--4 per menit dan TVC untuk regresi.\\
+Pork adulteration & 8 MOS (MQ), suhu, RH & 420 & 60 & 7 komposisi campuran S000--S100, 60 ulangan per kelas.\\
+NH3/H2 mixture & 10 kanal ternormalisasi & 35 & 1501 & 35 campuran; konsentrasi 0--350 ppm untuk regresi.\\
+Mixed explosives & 6 MOX dan suhu & 420 & 300 & Klasifikasi biner ada/tidak ada bahan peledak.\\
+Polymer vapour array & 56 komposit polimer-karbon & 1 rekaman (47 siklus) & 3800 & Empat uap dan sembilan konsentrasi 0,5--20\% P/P0.\\
+Staircase thermal modulation & 30 MOS pada 15 tegangan pemanas & 99 & 15 & Sebelas pola bau, sembilan ulangan.\\
+Calibration chemicals & Kanal gas dan lingkungan & 418 & 1454 & 14 bahan kimia, tiga konsentrasi, dua batch (Desember 2021 dan April 2022).\\
+Fruit/vegetable quality & MQ-4, MQ-135, TGS2602, AS7263 NIR & 276 & 59 & Sepuluh komoditas dengan label unripe, ripe, dan rotten.\\
+\bottomrule
+\end{longtable}
+
+\section{Konvolusi Diskret dan Respons Sistem}
+Konvolusi diskret menghubungkan masukan dan respons sistem linear-invarian waktu:
+\begin{equation}
+y[n]=(x*h)[n]=\sum_{k=-\infty}^{\infty}x[k]h[n-k].
+\end{equation}
+Dalam pengolahan E-Nose, bentuk ini digunakan untuk memahami bagaimana profil konsentrasi gas dibentuk oleh dinamika sensor. Modul membahas implementasi konvolusi langsung, efek tepi akibat panjang sinyal dan kernel yang terbatas, serta pemilihan kernel penghalus berdasarkan karakter gangguan. Pada rekaman pendek, efek tepi perlu diperhatikan karena padding atau mode konvolusi dapat mengubah nilai di awal dan akhir sinyal.
+
+Kernel penghalus dapat menekan fluktuasi cepat, tetapi berpotensi meredam puncak dan memperlambat deteksi perubahan. Karena itu, evaluasi filter perlu membandingkan bentuk sinyal sebelum dan sesudah penyaringan serta dampaknya terhadap fitur yang digunakan untuk klasifikasi.
+
+\section{Savitzky--Golay, Turunan, dan Korelasi Silang}
+Filter Savitzky--Golay (SG) melakukan pendekatan polinomial lokal pada jendela data. Keunggulannya adalah bentuk puncak dan informasi turunan dapat dipertahankan lebih baik daripada perataan sederhana pada kondisi tertentu. Turunan pertama dapat digunakan untuk mengidentifikasi laju perubahan respons, sedangkan turunan kedua membantu mendeteksi kelengkungan atau perubahan fase respons.
+
+Modul juga membahas korelasi silang sebagai \textit{matched filter}. Korelasi silang dapat digunakan untuk menemukan pola respons yang mirip dengan template dan memperkirakan pergeseran waktu antar pola. Pada sistem E-Nose, pendekatan ini relevan untuk segmentasi awal paparan atau pencarian kejadian respons, tetapi harus memperhatikan variasi durasi dan amplitudo.
+
+\section{Model Dinamik Sensor Orde Satu}
+Respons sensor kemoresistif dapat didekati oleh sistem orde satu dengan konstanta waktu $\tau$. Model orde satu menjelaskan keterlambatan sensor ketika konsentrasi berubah. Kompensasi dinamik berupaya memperhitungkan keterlambatan tersebut agar estimasi respons lebih dekat dengan perubahan masukan. Model ini berbeda dari kompensasi drift antar-batch: kompensasi dinamik menangani respons dalam satu pengukuran, sedangkan kompensasi drift menangani perubahan karakteristik sensor di antara sesi atau batch.
+
+\section{DFT dan FFT}
+Discrete Fourier Transform (DFT) mengubah sinyal domain waktu menjadi representasi frekuensi:
+\begin{equation}
+X[k]=\sum_{n=0}^{N-1}x[n]e^{-j2\pi kn/N},\quad k=0,1,\ldots,N-1.
+\end{equation}
+Modul menjelaskan DFT sebagai perkalian matriks dan Fast Fourier Transform (FFT) radix-2 Cooley--Tukey sebagai cara menghitung DFT secara lebih efisien dengan memisahkan indeks genap dan ganjil. Hasil transformasi dapat digunakan untuk mengidentifikasi komponen periodik, derau, dan karakteristik frekuensi respons sensor.
+
+Resolusi frekuensi bergantung pada frekuensi cuplik dan jumlah sampel. Zero-padding memperhalus grid tampilan spektrum, tetapi tidak menambah informasi frekuensi yang tidak terdapat pada data awal. Kebocoran spektral dapat terjadi ketika rekaman tidak memuat jumlah siklus periodik yang utuh; penggunaan jendela seperti Hann dapat mengurangi kebocoran dengan konsekuensi perubahan lebar puncak spektrum.
+
+\section{PSD, Welch, STFT, dan Fitur Frekuensi}
+Periodogram dan metode Welch digunakan untuk mengestimasi rapat spektral daya (PSD). Metode Welch membagi sinyal menjadi beberapa segmen yang saling tumpang tindih, menerapkan jendela, lalu merata-ratakan estimasi periodogram. Pendekatan ini dapat menghasilkan estimasi spektrum yang lebih stabil, dengan kompromi resolusi frekuensi.
+
+Short-Time Fourier Transform (STFT) menghitung transformasi Fourier pada jendela yang bergeser sepanjang waktu. STFT sesuai untuk sinyal yang karakteristik frekuensinya berubah selama paparan gas. Modul juga membahas koefisien DFT sebagai fitur, sehingga informasi domain frekuensi dapat digunakan bersama fitur domain waktu. Pemilihan panjang jendela dan hop size harus mempertimbangkan kompromi antara resolusi waktu dan resolusi frekuensi.
+
+\section{Filter Digital FIR dan IIR}
+Modul membahas dua keluarga filter digital. Filter FIR memiliki respons impuls berdurasi terbatas dan dapat dirancang dengan metode jendela. Filter IIR menggunakan persamaan rekursif dan dapat mencapai transisi frekuensi yang tajam dengan orde lebih rendah, tetapi umumnya memiliki respons fase nonlinier dan perlu diperiksa kestabilannya. Pemilihan FIR atau IIR tidak cukup hanya berdasarkan kecepatan komputasi; respons magnitudo, fase, group delay, dan dampaknya terhadap fitur harus diperiksa.
+
+\section{Fase Nol dan Filter Nonlinear}
+Pemfilteran maju-mundur seperti \texttt{filtfilt} dapat menghilangkan pergeseran fase pada hasil offline, tetapi tidak dapat digunakan sebagai filter kausal real-time tanpa konsekuensi. Untuk gangguan impulsif, modul membahas filter nonlinear seperti median dan Hampel. Filter ini berguna untuk spike yang tidak cocok ditangani filter linear, tetapi ambang dan ukuran jendela harus dipilih agar perubahan respons yang valid tidak ikut dihapus.
+
+\section{Koreksi Drift dengan Filter dan Gas Acuan}
+Filter lolos-tinggi dapat mengurangi komponen lambat dalam satu rekaman, tetapi tidak otomatis mengoreksi perubahan sensitivitas sensor antar-batch. Modul menekankan bahwa drift jangka panjang membutuhkan informasi tambahan, misalnya pengukuran gas acuan berkala atau adaptasi domain. Silhouette antar-batch dihitung dengan kelompok berdasarkan identitas batch untuk bahan kimia yang sama. Dalam konteks ini, nilai silhouette tinggi menunjukkan bahwa dua batch terpisah kuat sehingga drift relatif besar; nilai rendah menunjukkan respons lebih tumpang tindih dan lebih stabil.
+
+\section{PCA, Klasifikasi, Regresi, dan Validasi}
+PCA digunakan untuk melihat struktur variansi tanpa menggunakan label kelas. LDA dan k-NN merupakan contoh metode klasifikasi, sedangkan regresi digunakan untuk memperkirakan konsentrasi atau variabel kontinu. Modul menekankan bahwa performa harus dinilai pada unit eksperimen independen. Jika beberapa rekaman berasal dari ulangan, sampel dari ulangan yang sama tidak boleh tersebar secara sembarang antara data latih dan uji apabila hal tersebut menimbulkan kebocoran informasi. Validasi berbasis kelompok, leave-one-unit-out, atau pemisahan batch dapat lebih sesuai dibanding pembagian acak biasa.
+
+\section{Temuan Kualitas Sinyal pada Dataset Calibration}
+Modul melaporkan bahwa 53 berkas calibration memiliki dropout impulsif singkat dan enam berkas mengalami saturasi panjang pada nilai $-5000$ yang menandakan sensor tidak terbaca. Dropout singkat diarahkan untuk ditangani dengan filter median atau Hampel, sedangkan saturasi panjang perlu ditandai sebagai data tidak valid dan tidak sekadar dihaluskan. Modul juga mencatat adanya pasangan sampel berulang atau \textit{sample-and-hold}. Informasi ini menjadi dasar penting untuk pemeriksaan kualitas sebelum ekstraksi fitur.
+
+\chapter{Metodologi}
+
+\section{Sumber dan Struktur Data}
+Paket ZIP menyediakan katalog delapan kelompok dataset. Ringkasan katalog menunjukkan total 899 berkas, 739.334 rekaman, 61 kelas, 439 kanal sensor, dan enam kategori. Fokus laporan adalah kelompok \textit{Calibration chemicals}. Ringkasan katalog untuk kelompok tersebut ditampilkan pada Tabel~\ref{tab:katalog}.
+
+\begin{table}[H]
+\centering
+\caption{Ringkasan katalog kelompok Calibration Chemicals}
+\label{tab:katalog}
+\begin{tabular}{lr}
+\toprule
+Parameter & Nilai katalog\\
+\midrule
+Jumlah berkas & 424\\
+Berkas data & 419\\
+Jumlah rekaman & 608.955\\
+Jumlah kolom & 52\\
+Kanal sensor & 41\\
+Kategori bahan/kelas & 17 entri label\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Katalog menjelaskan bahwa setiap baris TXT memuat 11 kolom metadata dan 41 nilai sensor. Metadata mencakup informasi waktu, ID, suhu, dan kelembapan. Katalog juga mencatat pengukuran pada konsentrasi 30, 50, dan 100 ppm. Namun, hasil analisis klasifikasi yang dipakai dalam laporan hanya mencakup 14 label kimia pada subset \texttt{jiaozhdf} dan \texttt{jiaozhun}; entri konsentrasi pada katalog bukan kelas tambahan yang dimasukkan ke confusion matrix.
+
+\begin{table}[H]
+\centering
+\caption{Karakteristik dua subset yang dianalisis}
+\label{tab:subset}
+\begin{tabular}{lrr}
+\toprule
+Parameter & \texttt{jiaozhdf} & \texttt{jiaozhun}\\
+\midrule
+Jumlah sampel & 210 & 209\\
+Jumlah fitur & 215 & 215\\
+Jumlah kelas & 14 & 14\\
+Sampel latih & 157 & 156\\
+Sampel uji & 53 & 53\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Alur Pengolahan}
+Berdasarkan skrip \texttt{dashboard/analysis.py} di dalam ZIP, alur pengolahan yang dilakukan adalah:
+\begin{enumerate}[leftmargin=1.2cm]
+\item Memuat fungsi ekstraksi dari \texttt{Class\_test.py}.
+\item Membaca file pada direktori subset \texttt{jiaozhdf} atau \texttt{jiaozhun}.
+\item Melakukan normalisasi dan ekstraksi fitur melalui fungsi \texttt{normalization}.
+\item Memisahkan matriks fitur $X$ dan label $y$.
+\item Mengubah matriks fitur menjadi numerik.
+\item Menghitung PCA dan LDA untuk memperoleh proyeksi.
+\item Membagi data menjadi data latih dan data uji dengan proporsi 75:25, \texttt{random\_state=0}, serta stratifikasi label.
+\item Melatih LDA, menghitung prediksi, confusion matrix, precision, recall, F1, dan akurasi.
+\item Melakukan validasi silang StratifiedKFold lima lipatan.
+\item Menghitung silhouette untuk label asli pada ruang fitur penuh, PCA 2D, LDA 2D, dan label K-Means pada ruang fitur penuh.
+\end{enumerate}
+
+\section{Pembentukan Fitur}
+Berkas hasil analisis mencatat metode: \textit{Filter trimmed-mean, fitur dR + 4 EMA (43 sensor $\times$ 5 = 215 fitur), Z-score}. Dengan demikian, dimensi fitur yang digunakan adalah 215. Perlu dicatat bahwa katalog kelompok kalibrasi mencantumkan 41 kanal sensor, sedangkan metadata metode analisis menyebut 43 sensor untuk pembentukan 215 fitur. Perbedaan cakupan tersebut dipertahankan sebagaimana tercantum pada dua berkas sumber; laporan ini tidak mengasumsikan keduanya identik.
+
+\section{Pengaturan Evaluasi}
+Pembagian data menggunakan \texttt{train\_test\_split} dengan \texttt{test\_size=0.25}, \texttt{random\_state=0}, dan \texttt{stratify=y}. Validasi silang menggunakan lima lipatan berstrata, diacak dengan \texttt{random\_state=0}. K-Means dijalankan dengan jumlah klaster sebanyak jumlah kelas, \texttt{random\_state=10}, dan \texttt{n\_init=10}.
+
+\section{Metrik Evaluasi}
+Akurasi dihitung sebagai proporsi prediksi benar:
+\begin{equation}
+\mathrm{Accuracy}=\frac{\text{jumlah prediksi benar}}{\text{jumlah seluruh sampel uji}}.
+\end{equation}
+Macro-F1 merupakan rerata F1 dari seluruh kelas dengan bobot sama:
+\begin{equation}
+F1_{\mathrm{macro}}=\frac{1}{K}\sum_{k=1}^{K}F1_k.
+\end{equation}
+Selain itu, rerata dan simpangan baku skor validasi silang dilaporkan untuk melihat variasi performa antarlipatan.
+
+\chapter{Hasil dan Pembahasan}
+
+\section{Hasil Klasifikasi LDA}
+Hasil klasifikasi dari \texttt{analysis.json} dirangkum pada Tabel~\ref{tab:lda}. Subset \texttt{jiaozhun} menghasilkan akurasi uji lebih tinggi daripada \texttt{jiaozhdf}. Selisih akurasi uji adalah 18,86 poin persentase. Macro-F1 juga menunjukkan pola serupa, yaitu 0,9796 pada \texttt{jiaozhun} dan 0,7807 pada \texttt{jiaozhdf}.
+
+\begin{table}[H]
+\centering
+\caption{Hasil klasifikasi LDA berdasarkan berkas analisis}
+\label{tab:lda}
+\begin{tabular}{lrr}
+\toprule
+Metrik & \texttt{jiaozhdf} & \texttt{jiaozhun}\\
+\midrule
+Akurasi uji & 0,7925 & 0,9811\\
+Macro-F1 & 0,7807 & 0,9796\\
+Rerata CV 5-fold & 0,9048 & 0,9758\\
+Simpangan baku CV & 0,0398 & 0,0267\\
+Sampel latih & 157 & 156\\
+Sampel uji & 53 & 53\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\textwidth]{kinerja_lda.png}
+\caption{Perbandingan akurasi uji, macro-F1, dan rerata validasi silang LDA.}
+\label{fig:kinerja}
+\end{figure}
+
+Performa \texttt{jiaozhun} yang lebih tinggi menunjukkan bahwa pada pembagian data yang digunakan, sampel di subset tersebut lebih mudah dipisahkan oleh LDA. Sebaliknya, nilai akurasi \texttt{jiaozhdf} yang lebih rendah menunjukkan adanya lebih banyak kesalahan klasifikasi. Nilai validasi silang \texttt{jiaozhdf} (0,9048) lebih tinggi daripada akurasi pada satu pembagian uji (0,7925). Perbedaan ini mengingatkan bahwa satu pembagian train-test dapat menghasilkan estimasi yang berbeda dari rerata beberapa lipatan.
+
+Nilai akurasi yang tinggi tidak dengan sendirinya membuktikan bahwa model tahan terhadap perubahan batch. Kedua subset dianalisis secara terpisah, dan kode melakukan pembagian latih-uji di dalam masing-masing subset. Pengujian lintas-batch yang ketat harus melatih model pada satu batch dan mengevaluasi pada batch lain yang tidak digunakan selama pelatihan.
+
+\section{Analisis Confusion Matrix}
+Confusion matrix \texttt{jiaozhdf} menunjukkan kesalahan prediksi pada beberapa kelas. Pada subset \texttt{jiaozhun}, sebagian besar prediksi berada pada diagonal utama, dengan satu kesalahan yang terlihat pada kelas tertentu. Visualisasi berikut menggunakan label numerik sesuai urutan kelas dalam berkas analisis.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.54\textwidth]{confusion_jiaozhdf.png}
+\caption{Confusion matrix LDA pada subset \texttt{jiaozhdf}.}
+\label{fig:cm1}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.54\textwidth]{confusion_jiaozhun.png}
+\caption{Confusion matrix LDA pada subset \texttt{jiaozhun}.}
+\label{fig:cm2}
+\end{figure}
+
+Confusion matrix perlu dibaca bersama nilai precision, recall, dan F1 per kelas. Akurasi agregat dapat menyembunyikan kelas yang memiliki recall rendah. Oleh karena itu, untuk pengembangan sistem kalibrasi, evaluasi per kelas dan distribusi kesalahan perlu diperiksa sebelum menentukan bahan acuan.
+
+\section{Analisis PCA}
+Variansi komponen utama pertama pada \texttt{jiaozhdf} sebesar 29,30\%, sedangkan pada \texttt{jiaozhun} sebesar 34,60\%. Komponen kedua masing-masing menjelaskan 14,19\% dan 9,80\%. Dua komponen pertama dengan demikian menjelaskan 43,49\% pada \texttt{jiaozhdf} dan 44,40\% pada \texttt{jiaozhun}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\textwidth]{pca_variance.png}
+\caption{Variansi kumulatif sepuluh komponen PCA pada dua subset.}
+\label{fig:pca}
+\end{figure}
+
+PCA digunakan untuk melihat struktur data dan bukan sebagai bukti tunggal keterpisahan kelas. Dua komponen pertama belum menjelaskan seluruh variasi fitur, sehingga visualisasi dua dimensi dapat menghilangkan informasi yang masih tersedia pada dimensi lebih tinggi.
+
+\section{Analisis Silhouette}
+Tabel~\ref{tab:sil} merangkum silhouette yang disimpan dalam berkas analisis. Nilai \texttt{true\_full} mendekati nol, yaitu -0,0001 pada \texttt{jiaozhdf} dan 0,0656 pada \texttt{jiaozhun}. Hal ini menunjukkan bahwa label bahan kimia belum membentuk kelompok yang terpisah kuat jika dihitung pada seluruh ruang fitur berdasarkan konfigurasi tersebut.
+
+\begin{table}[H]
+\centering
+\caption{Nilai silhouette dari berkas analisis}
+\label{tab:sil}
+\begin{tabular}{lrr}
+\toprule
+Konfigurasi & \texttt{jiaozhdf} & \texttt{jiaozhun}\\
+\midrule
+Label asli, semua fitur (215) & -0,0001 & 0,0656\\
+Label asli, PCA 2D & -0,2527 & -0,1302\\
+Label asli, LDA 2D & 0,9194 & 0,7690\\
+K-Means, semua fitur & 0,1343 & 0,2415\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.76\textwidth]{silhouette.png}
+\caption{Perbandingan silhouette pada beberapa ruang representasi dan konfigurasi label.}
+\label{fig:sil}
+\end{figure}
+
+Silhouette pada proyeksi LDA jauh lebih tinggi karena LDA menggunakan informasi label untuk membentuk proyeksi yang memaksimalkan pemisahan antarkelas. Oleh karena itu, nilai tersebut harus ditafsirkan sebagai keterpisahan kelas pada ruang proyeksi terawasi, bukan sebagai bukti bahwa data mentah secara alami telah terpisah. Nilai silhouette PCA yang negatif menunjukkan bahwa proyeksi PCA dua dimensi belum menghasilkan pemisahan kelas yang baik.
+
+Silhouette K-Means mengukur struktur klaster yang ditemukan algoritma tanpa menggunakan label kimia dalam proses pengelompokan. Nilai 0,1343 dan 0,2415 menunjukkan pemisahan yang masih terbatas. Hasil K-Means tidak boleh langsung dibandingkan sebagai metrik klasifikasi dengan akurasi LDA karena tujuan dan mekanismenya berbeda.
+
+\subsection{Hasil lintas-batch yang dilaporkan modul}
+Modul memberikan contoh bahwa model yang memperoleh akurasi 98,6\% pada batch Desember 2021 hanya memperoleh 7,6\% ketika diuji pada batch April 2022. Nilai tebakan acak untuk 14 kelas adalah sekitar 7,1\%. Ini menunjukkan bahwa performa klasifikasi dalam satu batch dapat runtuh ketika model dipindahkan ke batch berbeda. Modul juga melaporkan silhouette antar-batch per bahan kimia: tetrakloroetilena 0,48; etil asetat 0,43; formaldehida 0,37; sedangkan tetrahidrofuran 0,03 dan etanol 0,04. Dalam definisi modul, kelompok silhouette adalah batch, sehingga angka yang lebih tinggi menunjukkan drift yang lebih besar. Angka-angka ini merupakan hasil yang dilaporkan modul, bukan hasil hitung ulang dari \texttt{analysis.json} ZIP.
+
+\section{Keterkaitan dengan Drift Antar-batch}
+Modul SPS menjelaskan bahwa pengukuran bahan kimia yang sama pada batch berbeda dapat membentuk klaster yang terpisah akibat penuaan sensor, keracunan permukaan, serta perubahan lingkungan. Modul juga menjelaskan bahwa silhouette tinggi ketika kelompok yang dibandingkan adalah batch menandakan drift antar-batch yang besar. Sebaliknya, pada analisis dalam ZIP, label yang digunakan pada blok \texttt{true\_full}, \texttt{true\_pca}, dan \texttt{true\_lda} adalah label kelas kimia. Dengan demikian, nilai-nilai tersebut bukan pengukuran silhouette antar-batch secara langsung.
+
+Untuk mengukur drift sesuai gagasan pada modul, data perlu diberi label batch secara eksplisit, kemudian sampel dari bahan kimia yang sama dikelompokkan menurut batch. Silhouette dihitung dengan label batch untuk setiap bahan kimia atau dengan rancangan perbandingan yang setara. Hasil itu dapat mengidentifikasi bahan kimia yang stabil dan kandidat gas acuan. Berkas analisis yang tersedia saat ini belum menyajikan tabel silhouette per bahan kimia dengan label batch tersebut.
+
+\section{Implikasi terhadap Pemilihan Bahan Kalibrasi}
+Bahan kalibrasi yang baik diharapkan menghasilkan respons yang cukup konsisten dari waktu ke waktu, sekaligus memiliki pola yang dapat dibedakan dari bahan lain. Dua tujuan ini berbeda. Pemisahan antarkelas yang baik membantu pengenalan bahan, sedangkan kestabilan antar-batch membantu kompensasi drift. Karena hasil ZIP yang tersedia lebih dominan mengevaluasi klasifikasi kelas dalam masing-masing subset, belum cukup bukti untuk menetapkan satu bahan kimia sebagai gas acuan terbaik hanya berdasarkan angka silhouette yang tersedia.
+
+Modul mengarahkan proyek P6 untuk membersihkan spike dan saturasi, lalu merancang kompensasi drift lintas-batch berbasis gas acuan dengan membandingkan bahan yang memiliki silhouette antar-batch tertinggi dan terendah. Tahap tersebut menjadi pekerjaan lanjutan yang relevan untuk melengkapi analisis ini.
+
+\chapter{Arsitektur Perangkat Lunak dan Paket Proyek Modul}
+
+\section{Arsitektur E-Nose Signal Lab}
+Bab 6 modul menjelaskan arsitektur perangkat lunak dengan satu antarmuka QML dan dua backend. Implementasi Python menggunakan PySide6 dan modul pengolahan \texttt{enose\_sps.dsp}; implementasi Rust menggunakan \texttt{cxx-qt} dan crate \texttt{enose-dsp}. PyO3 menjadi jembatan agar fungsi Rust dapat dipanggil dari Python. Kedua backend diharapkan menyediakan nama objek, properti, dan metode yang setara agar antarmuka QML yang sama dapat digunakan.
+
+Padanan fungsi yang dijelaskan modul mencakup konvolusi, Savitzky--Golay, dan korelasi silang; DFT, FFT, windowing, dan Welch; desain FIR/IIR serta pemfilteran; median dan Hampel; koreksi baseline dan fitur respons; serta pipeline pengolahan. Modul menekankan uji kesetaraan numerik Python--Rust dan benchmark yang adil. Bagian dashboard pada ZIP tugas merupakan aplikasi katalog/analisis terpisah; jangan diasumsikan sebagai implementasi lengkap dari aplikasi QML Python--Rust yang dibahas modul.
+
+\section{Paket Proyek P1--P8}
+Modul menyediakan delapan pilihan proyek yang menggabungkan pengolahan sinyal, analisis frekuensi, dan validasi:
+\begin{enumerate}[leftmargin=1.2cm]
+\item P1, penyaringan pembusukan daging: mempertahankan waktu transisi kelas kualitas dan validasi leave-one-cut-out.
+\item P2, deteksi pemalsuan pada data pork: membandingkan fitur domain waktu, Fourier, dan integral serta menguji pengaruh kuantisasi.
+\item P3, keputusan cepat bahan peledak: memakai kompensasi dinamik orde satu dan mengevaluasi akurasi terhadap lama pengamatan.
+\item P4, siklus paparan larik polimer: segmentasi menggunakan turunan Savitzky--Golay dan korelasi silang, kemudian klasifikasi uap dan regresi konsentrasi.
+\item P5, modulasi termal: memperlakukan 15 tegangan pemanas sebagai sumbu sinyal dan membandingkan fitur turunan, DFT, dan fitur mentah.
+\item P6, kompensasi drift calibration: membersihkan spike/saturasi dan menguji koreksi lintas-batch berbasis gas acuan.
+\item P7, regresi campuran NH3/H2: membangun model dua keluaran dan menganalisis ketidakpastian serta ketahanan terhadap derau dan drift.
+\item P8, fusi gas dan NIR: melakukan segmentasi sesi dan interpolasi untuk memprediksi kematangan buah/sayur.
+\end{enumerate}
+
+Rubrik modul membagi penilaian ke analisis data awal (15\%), konvolusi dan filter (20\%), analisis frekuensi (15\%), validasi (20\%), perangkat lunak (20\%), dan laporan (10\%). Daftar periksa juga menuntut angka dapat direproduksi, frekuensi cuplik dan satuan diperiksa, data tidak valid dilaporkan, serta validasi sesuai unit eksperimen.
+
+\chapter{Inventaris Seluruh Materi dalam Arsip ZIP}
+
+\section{Gambaran Umum Arsip}
+Arsip \texttt{TUGAS SPS.zip} tidak hanya memuat dataset kalibrasi, tetapi juga dashboard, skrip pemindaian dan analisis, dokumen pendukung, serta beberapa dataset E-Nose lain. Berdasarkan \texttt{catalog.json}, dashboard mencatat delapan entri dataset, 899 berkas, 739.334 rekaman, 61 label kelas, 439 kanal sensor, tujuh dokumen, dan enam kategori. Nilai ini merupakan ringkasan katalog yang dihasilkan oleh aplikasi, bukan hasil pembacaan ulang seluruh baris mentah pada laporan ini.
+
+\begin{longtable}{p{3.7cm}p{2.6cm}r r r p{4.1cm}}
+\caption{Inventaris dataset pada katalog dashboard ZIP}\label{tab:all-datasets}\\
+\toprule
+Dataset & Kategori & Berkas & Rekaman & Kanal/fitur & Ringkasan isi menurut katalog\\
+\midrule
+\endfirsthead
+\toprule Dataset & Kategori & Berkas & Rekaman & Kanal/fitur & Ringkasan isi menurut katalog\\\midrule
+\endhead
+Calibration chemicals & Kalibrasi dan karakterisasi & 424 & 608.955 & 41 & 37 kanal gas dan 4 kanal lingkungan; konsentrasi 30, 50, dan 100 ppm.\\
+Beef cuts & Kualitas pangan & 2 & 26.652 & 11 & 12 potongan daging sapi; sensor MOS dan nilai TVC/kelas kesegaran.\\
+MOS gas and NIR fruits/vegetables & Pertanian dan pangan & 41 & 18.174 & 4 & Sensor MQ135, MQ4, TGS2602, dan AS7263 NIR untuk komoditas buah/sayur.\\
+Mixed explosives & Keamanan dan deteksi & 4 & 420 & 2 & Matriks sensor HDF5 dengan label biner.\\
+Multi-task spiking neural network & Referensi dan metode & 1 & 0 & -- & Dokumen metodologi PDF, tanpa data mentah.\\
+NH3/H2 mixture & Gas dan campuran kimia & 2 & 52.535 & 10 & Campuran amonia dan hidrogen dengan label kondisi.\\
+Staircase thermal modulation & Kalibrasi dan karakterisasi & 3 & 198 & 424 & Respons sensor terhadap pola modulasi termal bertingkat.\\
+Pork adulteration & Kualitas pangan & 422 & 32.400 & 10 & Rekaman sensor untuk beberapa tingkat campuran daging.\\
+\bottomrule
+\end{longtable}
+
+Angka pada tabel mengikuti katalog dashboard. Ada perbedaan antara jumlah berkas katalog dan jumlah berkas data pada beberapa dataset karena arsip juga memuat dokumen, kode, label, serta berkas pendukung. Untuk itu, kolom berkas tidak boleh ditafsirkan sebagai jumlah rekaman eksperimen.
+
+\section{Struktur Perangkat Lunak Dashboard}
+Direktori \texttt{dashboard} berisi aplikasi web dan skrip backend. File \texttt{scan.py} memindai struktur dataset dan membangun katalog; \texttt{analysis.py} menjalankan analisis subset kalibrasi; \texttt{server.py} menyediakan layanan dashboard; \texttt{web/index.html}, \texttt{web/assets/app.js}, dan \texttt{web/assets/styles.css} membentuk antarmuka; sedangkan \texttt{web/data/catalog.json} dan \texttt{web/data/analysis.json} menyimpan hasil pemindaian dan analisis dalam format JSON. Versi JavaScript dari data juga disediakan agar dapat dimuat oleh antarmuka web.
+
+Dashboard menyediakan tampilan eksplorasi dataset, kelas, kanal sensor, dokumen, serta hasil analisis. Dengan demikian, aplikasi berfungsi sebagai katalog dan antarmuka eksplorasi, sedangkan angka hasil klasifikasi yang dibahas dalam laporan ini berasal dari pipeline analisis yang disimpan di \texttt{analysis.py} dan \texttt{analysis.json}.
+
+\section{Rincian Kelompok Calibration Chemicals}
+Menurut katalog dashboard, kelompok Calibration Chemicals memiliki 424 berkas, 419 berkas data, 608.955 rekaman, 52 kolom, dan 41 kanal yang diberi nama generik CH1 sampai CH41. Katalog mendeskripsikan 37 kanal gas dan empat kanal lingkungan. Setiap baris TXT dicatat memiliki 11 kolom metadata dan 41 nilai sensor. Metadata memuat informasi waktu, identitas, suhu, kelembapan, dan informasi pengukuran lainnya. Katalog menyebut 22 bahan kimia uji dan tiga level konsentrasi (30, 50, dan 100 ppm), masing-masing dengan pengulangan.
+
+Katalog menampilkan label bahan kimia beserta kode nama, antara lain amonia (\texttt{anqi}), benzena (\texttt{ben}), aseton (\texttt{bingtong}), toluena (\texttt{jiaben}), formaldehida (\texttt{jiaquan}), tetrakloroetilena (\texttt{silvyixi}), tetrahidrofuran (\texttt{siqingfunan}), isopropanol (\texttt{yibingcun}), etanol (\texttt{yichun}), asetaldehida (\texttt{yiquan}), asam asetat (\texttt{yisuan}), etil asetat (\texttt{yisuanyizhi}), n-butilamina (\texttt{zhengdingan}), dan n-heksana (\texttt{zhengjiwan}). Selain label kimia, katalog juga memuat kelompok label konsentrasi 30, 50, dan 100 ppm. Label konsentrasi bukan kelas kimia yang sama dengan 14 kelas pada model LDA.
+
+\section{Daftar Kelas pada Dua Subset Analisis}
+Kedua subset analisis menggunakan urutan 14 kelas yang sama. Tabel berikut mencantumkan jumlah sampel per kelas berdasarkan \texttt{analysis.json}.
+\begin{longtable}{r p{5cm} r r}
+\caption{Jumlah sampel per kelas dalam hasil analisis}\label{tab:class-counts}\\
+\toprule Label & Kelas bahan kimia & \texttt{jiaozhdf} & \texttt{jiaozhun}\\\midrule
+\endfirsthead
+\toprule Label & Kelas bahan kimia & \texttt{jiaozhdf} & \texttt{jiaozhun}\\\midrule
+\endhead
+1 & Acetone (aseton) & 15 & 15\\
+2 & Toluol (toluena) & 15 & 15\\
+3 & Formaldehyde (formaldehida) & 15 & 15\\
+4 & Ethyl acetate (etil asetat) & 15 & 14\\
+5 & Acetic acid (asam asetat) & 15 & 15\\
+6 & Ethanol (etanol) & 15 & 15\\
+7 & Ammonia (amonia) & 15 & 15\\
+8 & N-hexane (n-heksana) & 15 & 15\\
+9 & Acetaldehyde (asetaldehida) & 15 & 15\\
+10 & N-butylamine (n-butilamina) & 15 & 15\\
+11 & Tetrachloroethene (tetrakloroetilena) & 15 & 15\\
+12 & Tetrahydrofuran (tetrahidrofuran) & 15 & 15\\
+13 & Benzene (benzena) & 15 & 15\\
+14 & 2-Propanol (isopropanol) & 15 & 15\\
+\bottomrule
+\end{longtable}
+
+\section{Perbedaan Metadata Antarsumber dan Batas Interpretasi}
+Ada beberapa perbedaan angka atau cakupan di dalam bahan sumber yang perlu dinyatakan secara terbuka:
+\begin{enumerate}[leftmargin=1.2cm]
+\item Katalog dashboard mencatat 41 kanal sensor pada kelompok Calibration Chemicals, sedangkan metadata metode pada \texttt{analysis.json} menyebut 43 sensor dikalikan lima fitur untuk menghasilkan 215 fitur. Modul ajar pada uraian platform menyebut 41 sensor (37 sensor gas dan empat sensor lingkungan), tetapi Tabel 1.1 pada modul menuliskan 39 kanal gas dan tujuh kanal lingkungan untuk dataset calibration. Perbedaan internal modul ini dicatat apa adanya. Karena definisi kanal yang digunakan pada proses ekstraksi tidak sepenuhnya dapat dipastikan hanya dari ringkasan tersebut, laporan mempertahankan ketiga pernyataan sesuai sumbernya dan tidak menyamakan jumlahnya.
+\item Katalog dashboard menyebut 22 bahan kimia uji, sedangkan daftar label kimia yang ditampilkan pada katalog memuat 14 nama kimia dan tiga label konsentrasi. Hasil klasifikasi LDA juga secara eksplisit memakai 14 kelas. Karena itu, angka 14 dipakai untuk evaluasi klasifikasi, bukan untuk menyatakan seluruh komposisi eksperimen mentah.
+\item Modul ajar menyebut 418 rekaman untuk dataset calibration, sedangkan katalog dashboard mencatat 424 berkas dan 419 berkas data. Keduanya berasal dari proses inventarisasi dan definisi unit hitung yang berbeda. Laporan tidak mengubah salah satunya agar tampak sama.
+\item Modul ajar menjelaskan eksperimen drift dua batch (Desember 2021 dan April 2022), termasuk nilai silhouette antar-batch per bahan kimia. Namun, file \texttt{analysis.json} di ZIP menghitung silhouette menggunakan label kelas kimia pada empat konfigurasi. Nilai tersebut bukan pengganti nilai silhouette antar-batch yang dijelaskan modul.
+\item Modul ajar mencantumkan dataset Polymer vapour array dalam delapan studi kasusnya, sedangkan katalog dashboard ZIP mencantumkan dokumen Multi-task Spiking Neural Network sebagai salah satu dari delapan entri dan tidak menampilkan Polymer vapour array sebagai entri terpisah. Ini merupakan perbedaan isi inventaris antara modul dan katalog dashboard.
+\end{enumerate}
+
+\section{Keterkaitan Modul dengan Tugas P6}
+Tugas P6 dalam modul adalah kompensasi drift pada dataset calibration. Langkah yang diminta meliputi pembersihan spike dan saturasi, perancangan koreksi lintas-batch berbasis gas acuan, serta pengujian menggunakan bahan dengan silhouette antar-batch tinggi dan rendah. Modul memberi contoh bahwa tetrakloroetilena, etil asetat, dan formaldehida memiliki pemisahan batch lebih tinggi, sedangkan tetrahidrofuran dan etanol relatif stabil. Bahan yang stabil dapat dipertimbangkan sebagai kandidat gas acuan, tetapi pemilihan akhir tetap memerlukan pengujian pada data dan prosedur koreksi yang diterapkan.
+
+Dengan demikian, analisis klasifikasi LDA dalam ZIP merupakan salah satu bagian evaluasi data, tetapi belum menyelesaikan seluruh P6. Untuk memenuhi tujuan tugas secara penuh, diperlukan implementasi pembersihan data mentah, penghitungan silhouette berbasis label batch per bahan kimia, koreksi fitur menggunakan gas acuan, dan pengukuran ulang kinerja lintas-batch sebelum serta sesudah koreksi.
+
+\chapter{Kesimpulan dan Saran}
+
+\section{Kesimpulan}
+\begin{enumerate}[leftmargin=1.2cm]
+\item Dua subset kalibrasi yang dianalisis, \texttt{jiaozhdf} dan \texttt{jiaozhun}, masing-masing memiliki 210 dan 209 sampel, 14 kelas bahan kimia, serta 215 fitur.
+\item Metode dalam berkas analisis menggunakan filter trimmed-mean, fitur dR dan empat komponen EMA, serta normalisasi Z-score. Analisis kemudian menerapkan PCA, LDA, K-Means, dan silhouette coefficient.
+\item LDA menghasilkan akurasi uji 79,25\% pada \texttt{jiaozhdf} dan 98,11\% pada \texttt{jiaozhun}. Macro-F1 masing-masing sebesar 0,7807 dan 0,9796. Hasil ini menunjukkan performa klasifikasi yang berbeda pada dua subset.
+\item Silhouette label asli pada ruang fitur penuh relatif rendah, yaitu -0,0001 dan 0,0656. Nilai silhouette LDA lebih tinggi karena proyeksi LDA memanfaatkan label kelas, sedangkan PCA dua dimensi belum memisahkan kelas dengan baik.
+\item Nilai silhouette yang tersedia belum dapat dianggap sebagai ukuran drift antar-batch karena perhitungan yang tercatat menggunakan label kelas kimia. Evaluasi lintas-batch secara eksplisit masih diperlukan sebelum menyimpulkan keberhasilan kompensasi drift atau memilih bahan acuan.
+\end{enumerate}
+
+\section{Saran}
+\begin{enumerate}[leftmargin=1.2cm]
+\item Lakukan pemeriksaan kualitas data untuk mendeteksi spike, saturasi, nilai ekstrem, dan kanal yang tidak valid sebelum pelatihan.
+\item Pastikan seluruh preprocessing dan normalisasi dipelajari hanya dari data latih pada setiap lipatan validasi.
+\item Tambahkan validasi lintas-batch: latih model pada satu batch dan uji pada batch lain tanpa mencampur rekaman dari batch uji ke proses pelatihan.
+\item Hitung silhouette antar-batch untuk setiap bahan kimia secara terpisah agar kestabilan bahan acuan dapat dibandingkan.
+\item Bandingkan model sebelum dan sesudah kompensasi drift, lalu laporkan akurasi lintas-batch, macro-F1, serta ketidakpastian hasil.
+\end{enumerate}
+
+\chapter*{Daftar Pustaka}
+\addcontentsline{toc}{chapter}{Daftar Pustaka}
+\begin{enumerate}[label={[\arabic*]},leftmargin=1.2cm]
+\item Radhy, A. (2026). \textit{Pengolahan Sinyal Electronic Nose: Konvolusi, DFT, dan Filter Digital Lanjut dengan Python, Rust, dan Qt}. Modul Ajar Lanjutan, Departemen Teknik Instrumentasi, Fakultas Vokasi, Institut Teknologi Sepuluh Nopember.
+\item Wu, Z., Tian, F., Covington, J. A., Li, H., \& Deng, S. (2023). Chemical selection for the calibration of general-purpose electronic noses based on silhouette coefficients. \textit{IEEE Transactions on Instrumentation and Measurement, 72}. https://doi.org/10.1109/TIM.2022.3228283
+\item Rousseeuw, P. J. (1987). Silhouettes: A graphical aid to the interpretation and validation of cluster analysis. \textit{Journal of Computational and Applied Mathematics, 20}, 53--65. https://doi.org/10.1016/0377-0427(87)90125-7
+\item Vergara, A., Vembu, S., Ayhan, T., Ryan, M. A., Homer, M. L., \& Huerta, R. (2012). Chemical gas sensor drift compensation using classifier ensembles. \textit{Sensors and Actuators B: Chemical, 166--167}, 320--329. https://doi.org/10.1016/j.snb.2012.01.074
+\end{enumerate}
+
+\appendix
+\chapter{Catatan Reproduksibilitas}
+
+\section{Berkas Sumber yang Digunakan}
+Berkas utama yang ditelusuri dalam ZIP meliputi \texttt{dashboard/scan.py}, \texttt{dashboard/analysis.py}, \texttt{dashboard/server.py}, \texttt{dashboard/web/data/catalog.json}, \texttt{dashboard/web/data/analysis.json}, serta kode sumber \texttt{Class\_test.py} pada direktori dataset calibration. Arsip juga memuat dokumen PDF pendukung untuk dataset beef, explosives, buah/sayur, NH3/H2, staircase thermal modulation, pork adulteration, dan multi-task spiking neural network.
+
+\section{Catatan Cakupan Data Mentah}
+Arsip ZIP memuat ratusan berkas data mentah dan ratusan ribu rekaman. Memasukkan setiap baris mentah ke badan laporan akan menghasilkan dokumen yang sangat besar dan tidak membantu pembacaan. Oleh sebab itu, laporan mencantumkan ringkasan katalog, struktur kolom, daftar kelas, jumlah sampel, metode, metrik, dan visualisasi yang dapat ditelusuri kembali ke sumber. Berkas mentah tetap dipertahankan dalam arsip ZIP sebagai sumber data primer. Tidak ada nilai pengukuran individual yang dibuat-buat atau disubstitusi.
+Analisis pada laporan ini merujuk pada berkas berikut di dalam arsip \texttt{TUGAS SPS.zip}:
+\begin{itemize}
+\item \texttt{dashboard/analysis.py}: alur pemrosesan dan evaluasi PCA, LDA, K-Means, serta silhouette.
+\item \texttt{dashboard/web/data/analysis.json}: angka hasil analisis untuk subset \texttt{jiaozhdf} dan \texttt{jiaozhun}.
+\item \texttt{dashboard/web/data/catalog.json}: ringkasan katalog dataset.
+\end{itemize}
+
+Metode yang tertulis dalam metadata hasil adalah \texttt{Filter trimmed-mean, fitur dR + 4 EMA (43 sensor x 5 = 215 fitur), Z-score}. Skrip membagi data pada masing-masing subset menggunakan pembagian stratifikasi 75:25 dan validasi silang lima lipatan. Untuk reproduksi penuh dari data mentah, lingkungan Python harus menyediakan pustaka yang digunakan skrip, termasuk NumPy, pandas, dan scikit-learn, serta struktur direktori sumber dataset yang sesuai.
+
+\end{document}
